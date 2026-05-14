@@ -1,0 +1,15 @@
+{
+  "name": "campus-warning-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "校园极端事件预警系统原型",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/riskEngine.test.js",
+    "smoke": "node test/serverSmoke.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

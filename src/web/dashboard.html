@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>校园极端事件预警中心</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div class="backdrop"></div>
+    <main class="shell">
+      <header class="hero card">
+        <div>
+          <p class="eyebrow">Campus Warning System</p>
+          <h1>校园极端事件预警中心</h1>
+          <p class="lead">
+            统一查看告警接入、MQ 传输、决策广播和部门处置记录。支持手动上报、场景注入和实时筛选。
+          </p>
+        </div>
+        <div class="hero-meta">
+          <div class="status-pill" id="broker-pill">加载中</div>
+          <div class="status-stack">
+            <span id="last-updated">尚未刷新</span>
+            <span id="processor-info">处理程序: -</span>
+            <span id="queue-info">队列: -</span>
+            <span id="topic-info">主题: -</span>
+          </div>
+          <div class="control-strip card">
+            <div class="control-item">
+              <span>自动刷新</span>
+              <button id="auto-toggle" type="button" class="primary">开启</button>
+            </div>
+            <div class="control-item">
+              <span>刷新间隔(ms)</span>
+              <input id="refresh-interval" type="number" min="1000" step="500" value="4000" />
+            </div>
+            <div class="control-item">
+              <span>关键词筛选</span>
+              <input id="search-input" type="text" placeholder="sensorId / location / eventType" />
+            </div>
+            <div class="control-item">
+              <span>严重度</span>
+              <select id="severity-filter">
+                <option value="all">全部</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="critical">critical</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="metrics" id="metrics"></section>
+
+      <section class="grid two-up">
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Manual Input</p>
+              <h2>手动上报告警</h2>
+            </div>
+            <button class="ghost" id="refresh-btn" type="button">刷新</button>
+          </div>
+
+          <form id="event-form" class="form-grid">
+            <label>
+              <span>sensorId</span>
+              <input name="sensorId" value="FLOOD-01" required />
+            </label>
+            <label>
+              <span>sensorType</span>
+              <input name="sensorType" value="water_level" required />
+            </label>
+            <label class="span-2">
+              <span>location</span>
+              <input name="location" value="北校区地下车库" required />
+            </label>
+            <label>
+              <span>eventType</span>
+              <select name="eventType" required>
+                <option value="flood">flood</option>
+                <option value="fire">fire</option>
+                <option value="smoke">smoke</option>
+                <option value="power_overload">power_overload</option>
+                <option value="extreme_weather">extreme_weather</option>
+                <option value="intrusion">intrusion</option>
+              </select>
+            </label>
+            <label>
+              <span>severityHint</span>
+              <select name="severityHint">
+                <option value="">auto</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="critical">critical</option>
+              </select>
+            </label>
+            <label class="span-2">
+              <span>detail</span>
+              <textarea name="detail" rows="3">水位快速上升，可能影响设备和通行</textarea>
+            </label>
+            <div class="actions span-2">
+              <button class="primary" type="submit">提交告警</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Quick Ops</p>
+              <h2>快捷操作</h2>
+            </div>
+          </div>
+          <div class="demo-grid">
+            <button type="button" data-preset="flood">一键水灾</button>
+            <button type="button" data-preset="fire">一键火灾</button>
+            <button type="button" data-preset="weather">一键天气</button>
+            <button type="button" data-preset="power">一键过载</button>
+            <button type="button" data-preset="intrusion">一键入侵</button>
+            <button type="button" data-scenario="mixed">注入混合场景</button>
+            <button type="button" data-topic-demo="smoke">Topic广播</button>
+          </div>
+          <p class="hint">
+            快捷按钮会直接发送典型预警，适合演示和验收时快速验证广播、处置和记录链路。
+          </p>
+          <div class="raw-box">
+            <div class="raw-label">最近一次响应</div>
+            <pre id="response-box">等待操作...</pre>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid three-up">
+        <article class="card table-card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Events</p>
+              <h2>传感器事件</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>传感器</th>
+                  <th>类型</th>
+                  <th>地点</th>
+                  <th>级别</th>
+                </tr>
+              </thead>
+              <tbody id="events-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card table-card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Decisions</p>
+              <h2>预警决策</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>标题</th>
+                  <th>严重度</th>
+                  <th>部门</th>
+                  <th>广播</th>
+                </tr>
+              </thead>
+              <tbody id="decisions-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card table-card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Actions</p>
+              <h2>部门处置</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>部门</th>
+                  <th>命令</th>
+                  <th>耗时</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="actions-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid one-up">
+        <article class="card panel topic-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Topic Broadcast</p>
+              <h2>Topic 广播动作</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="topic-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>订阅者</th>
+                  <th>事件</th>
+                  <th>地点</th>
+                  <th>动作</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="topic-actions-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid two-up">
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Broker Trace</p>
+              <h2>消息总线记录</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="broker-table">
+              <thead>
+                <tr>
+                  <th>方向</th>
+                  <th>目的地</th>
+                  <th>类型</th>
+                  <th>引用</th>
+                  <th>状态</th>
+                  <th>程序</th>
+                  <th>时间</th>
+                </tr>
+              </thead>
+              <tbody id="broker-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card panel detail-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Inspector</p>
+              <h2 id="detail-title">未选择记录</h2>
+            </div>
+            <div id="detail-badge" class="status-pill neutral">等待点击</div>
+          </div>
+          <div id="detail-meta" class="detail-meta">点击任意表格行查看完整上下文。</div>
+          <p id="detail-summary" class="detail-summary">当前没有选中的记录。</p>
+          <pre id="detail-body" class="detail-body">选择一条事件、决策、处置或 broker 记录后，这里会显示详情。</pre>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>
